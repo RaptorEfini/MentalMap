@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10151d">
+<meta name="description" content="Un espacio personal para organizar ideas, conectar conceptos y crear mapas mentales.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="./src/styles.css">
+<title>MentalMap</title>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./" aria-label="MentalMap"><img src="./icons/icon-192.png" alt=""><span>Mental<span class="brand-accent">Map</span></span></a>
+  <div class="document-name"><span class="separator"></span><input id="map-title" aria-label="Nombre del mapa" maxlength="100" value="Mi mapa mental"><span id="save-status" role="status">Guardado localmente</span></div>
+  <div class="top-actions">
+    <button id="new-map" class="btn subtle" title="Nuevo mapa">＋ <span>Nuevo</span></button>
+    <button id="import-map" class="btn subtle" title="Importar JSON">↑ <span>Importar</span></button>
+    <button id="export-map" class="btn primary" title="Exportar JSON">↓ <span>Exportar</span></button>
+    <button id="install" class="btn subtle" hidden>Instalar</button>
+    <input id="import-file" type="file" accept=".json,application/json" hidden>
+  </div>
+</header>
+<main class="workspace">
+  <section id="board" class="board" aria-label="Lienzo del mapa mental" tabindex="0">
+    <div class="board-toolbar">
+      <button id="undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
+      <button id="redo" title="Rehacer (Ctrl+Shift+Z)" aria-label="Rehacer">↷</button>
+      <span class="tool-divider"></span>
+      <button id="fit" title="Ajustar mapa" aria-label="Ajustar mapa">⌗</button>
+      <button id="toggle-inspector" title="Mostrar propiedades" aria-label="Mostrar propiedades" aria-expanded="true">☷</button>
+    </div>
+    <div id="world" class="world"><svg id="connections" class="connections" aria-hidden="true"></svg><div id="nodes"></div></div>
+    <div class="board-bottom">
+      <div class="hint"><span class="hint-dot"></span><span>Arrastra ideas o el fondo para moverte</span></div>
+      <div class="zoom-tools"><button id="zoom-out" title="Alejar" aria-label="Alejar">−</button><button id="zoom-level" title="Restablecer zoom">100%</button><button id="zoom-in" title="Acercar" aria-label="Acercar">＋</button></div>
+    </div>
+  </section>
+  <aside id="inspector" class="inspector" aria-label="Propiedades del nodo">
+    <div class="panel-heading"><div><span class="eyebrow">MENTALMAP</span><h1>Propiedades</h1></div><button id="close-inspector" class="icon-btn" aria-label="Cerrar propiedades">×</button></div>
+    <div id="empty-selection" class="empty-selection" hidden><p>Selecciona una idea para editarla.</p><button id="select-root" class="btn subtle">Seleccionar idea central</button></div>
+    <div id="node-properties">
+      <div class="selection-label"><span id="selected-dot"></span><span id="node-kind">Idea central</span></div>
+      <label for="node-title">Título</label><textarea id="node-title" rows="2" maxlength="140"></textarea>
+      <label for="node-notes">Notas</label><textarea id="node-notes" rows="4" maxlength="10000" placeholder="Agrega contexto a esta idea…"></textarea>
+      <label>Color</label><div id="colors" class="colors"></div>
+      <div class="panel-divider"></div>
+      <button id="add-child" class="btn panel-action primary"><span>＋ Añadir rama</span><kbd>Tab</kbd></button>
+      <button id="add-sibling" class="btn panel-action subtle"><span>＋ Añadir idea hermana</span><kbd>↵</kbd></button>
+      <button id="collapse" class="btn panel-action subtle">Plegar ramas</button>
+      <button id="delete-node" class="btn panel-action danger">Eliminar idea</button>
+    </div>
+    <div class="panel-footer"><span id="node-count">1 idea</span><span class="local-dot">●</span> En este dispositivo</div>
+  </aside>
+</main>
+<div id="toast" class="toast" role="status" hidden></div>
+<dialog id="confirm-dialog"><form method="dialog"><h2 id="dialog-title"></h2><p id="dialog-copy"></p><div class="dialog-actions"><button value="cancel" class="btn subtle">Cancelar</button><button value="confirm" class="btn primary">Continuar</button></div></form></dialog>
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
