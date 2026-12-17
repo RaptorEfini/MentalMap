@@ -37,3 +37,7 @@ Para actualizar los recursos offline, incrementa la versión de la clave de cach
 - `src/styles.css`: diseño adaptable.
 - `manifest.webmanifest`, `sw.js`, `icons/`: PWA.
 - `tests/`: pruebas del modelo.
+
+## Acciones contextuales
+
+Toca o haz clic en una idea para mostrar sus controles alrededor del nodo: editar, cambiar color, crear una rama o una idea hermana, plegar/desplegar y eliminar (según corresponda). No giran ni cambian de tamaño con el zoom. Al arrastrar se ocultan temporalmente; un toque en el fondo los cierra. El panel de propiedades sigue disponible para editar detalles.

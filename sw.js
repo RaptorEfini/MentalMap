@@ -1,5 +1,5 @@
-const CACHE='mentalmap-v1';
-const FILES=['./','./index.html','./src/styles.css','./src/app.js','./src/model.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
+const CACHE='mentalmap-v2';
+const FILES=['./','./index.html','./src/styles.css','./src/app.js','./src/model.js','./src/orbit.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('mentalmap-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
