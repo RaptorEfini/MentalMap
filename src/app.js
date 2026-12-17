@@ -1,5 +1,5 @@
-import {COLORS,ROOT,makeMap,visibleNodes,addNode,removeNode,descendants,validateMap} from './model.js';
-import {layoutOrbit} from './orbit.js';
+import {COLORS,ROOT,makeMap,visibleNodes,addNode,removeNode,descendants,validateMap} from './model.js?v=3';
+import {layoutOrbit} from './orbit.js?v=3';
 const $=id=>document.getElementById(id);
 const board=$('board'),world=$('world'),nodesEl=$('nodes'),edgesEl=$('connections'),inspector=$('inspector');
 const orbitEl=$('node-orbit'),paletteEl=$('orbit-palette');
@@ -187,5 +187,5 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('install').hidden=true;}};
 window.addEventListener('appinstalled',()=>{$('install').hidden=true;installPrompt=null;});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=3').catch(()=>{});
 showPanel(panelOpen);render();requestAnimationFrame(fit);if('ResizeObserver'in window)new ResizeObserver(positionOrbit).observe(board);if(loadError)toast('No fue posible recuperar el mapa anterior.');
