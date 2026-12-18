@@ -8,7 +8,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./src/styles.css?v=4">
+<link rel="stylesheet" href="./src/styles.css?v=5">
 <title>MentalMap</title>
 </head>
 <body>
@@ -25,6 +25,7 @@
 </header>
 <main class="workspace">
   <section id="board" class="board" aria-label="Lienzo del mapa mental" tabindex="0">
+    <div id="canvas-grid" class="canvas-grid" aria-hidden="true"></div>
     <div class="board-toolbar">
       <button id="undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
       <button id="redo" title="Rehacer (Ctrl+Shift+Z)" aria-label="Rehacer">↷</button>
@@ -37,7 +38,7 @@
     <div id="orbit-palette" class="orbit-palette" role="group" aria-label="Color de la idea" hidden></div>
     <div class="board-bottom">
       <div class="hint"><span class="hint-dot"></span><span>Toca una idea para ver sus acciones</span></div>
-      <div class="zoom-tools"><button id="zoom-out" title="Alejar" aria-label="Alejar">−</button><button id="zoom-level" title="Restablecer zoom">100%</button><button id="zoom-in" title="Acercar" aria-label="Acercar">＋</button></div>
+      <div class="zoom-tools"><button id="rotation-reset" title="Restablecer rotación · Mayús + rueda o Q/E para girar" aria-label="Restablecer rotación del lienzo">0°</button><span class="tool-divider"></span><button id="zoom-out" title="Alejar" aria-label="Alejar">−</button><button id="zoom-level" title="Restablecer zoom">100%</button><button id="zoom-in" title="Acercar" aria-label="Acercar">＋</button></div>
     </div>
   </section>
   <aside id="inspector" class="inspector" aria-label="Propiedades del nodo">
@@ -63,6 +64,6 @@
 </main>
 <div id="toast" class="toast" role="status" hidden></div>
 <dialog id="confirm-dialog"><form method="dialog"><h2 id="dialog-title"></h2><p id="dialog-copy"></p><div class="dialog-actions"><button value="cancel" class="btn subtle">Cancelar</button><button value="confirm" class="btn primary">Continuar</button></div></form></dialog>
-<script type="module" src="./src/app.js?v=4"></script>
+<script type="module" src="./src/app.js?v=5"></script>
 </body>
 </html>

@@ -56,3 +56,9 @@
  .panel-heading>div .eyebrow{display:none}
  .panel-heading{margin-bottom:8px}
 }
+
+/* The camera rotates the map and its grid; interface controls stay upright. */
+.board{background-image:none}
+.canvas-grid{position:absolute;left:50%;top:50%;transform-origin:center;pointer-events:none;background-image:radial-gradient(circle,#354252 1px,transparent 1px);background-repeat:repeat}
+#rotation-reset{font-size:12px;min-width:48px;width:auto;font-variant-numeric:tabular-nums}
+#rotation-reset.is-rotated{color:var(--accent)}

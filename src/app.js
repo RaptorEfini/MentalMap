@@ -1,13 +1,14 @@
-import {COLORS,ROOT,makeMap,visibleNodes,addNode,removeNode,descendants,validateMap} from './model.js?v=4';
-import {layoutOrbit} from './orbit.js?v=4';
+import {COLORS,ROOT,makeMap,visibleNodes,addNode,removeNode,descendants,validateMap} from './model.js?v=5';
+import {layoutOrbit} from './orbit.js?v=5';
+import {worldToScreen,screenToWorld,transformCamera,gestureSnapshot,applyGesture,fitCamera,gridGeometry} from './camera.js?v=5';
 const $=id=>document.getElementById(id);
 const board=$('board'),world=$('world'),nodesEl=$('nodes'),edgesEl=$('connections'),inspector=$('inspector');
-const orbitEl=$('node-orbit'),paletteEl=$('orbit-palette');
+const orbitEl=$('node-orbit'),paletteEl=$('orbit-palette'),gridEl=$('canvas-grid');
 const KEY='mentalmap.document.v1';
 let loadError=false;
 let map;
 try{const stored=localStorage.getItem(KEY);map=stored?validateMap(JSON.parse(stored)):makeMap(true);}catch{map=makeMap(true);loadError=true;}
-let selected=ROOT,view={x:0,y:0,scale:1},undo=[],redo=[],toastTimer,installPrompt=null;
+let selected=ROOT,view={x:0,y:0,scale:1,angle:0},undo=[],redo=[],toastTimer,installPrompt=null;
 const overlayInspector=()=>matchMedia("(max-width:650px) and (orientation:landscape)").matches;
 let panelOpen=innerWidth>650,drag=null,pointers=new Map(),pinch=null,orbitOpen=false;
 const clone=()=>structuredClone(map);
@@ -16,15 +17,29 @@ const history=before=>{undo.push(before);if(undo.length>100)undo.shift();redo=[]
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(map));$('save-status').textContent='Guardado localmente';}catch{$('save-status').textContent='Sin guardar';toast('No se pudo guardar. Exporta una copia JSON.');}}
 function updateHistory(){$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;}
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3500);}
-function updateView(){world.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.scale+')';board.style.backgroundSize=(28*view.scale)+'px '+(28*view.scale)+'px';board.style.backgroundPosition=view.x+'px '+view.y+'px';$('zoom-level').textContent=Math.round(view.scale*100)+'%';positionOrbit();}
+function updateView(){
+ world.style.transform='translate('+view.x+'px,'+view.y+'px) rotate('+view.angle+'rad) scale('+view.scale+')';
+ const g=gridGeometry(view,board.clientWidth,board.clientHeight);
+ gridEl.style.width=g.size+'px';gridEl.style.height=g.size+'px';
+ gridEl.style.transform='translate(-50%,-50%) rotate('+view.angle+'rad)';
+ gridEl.style.backgroundSize=g.step+'px '+g.step+'px';gridEl.style.backgroundPosition=g.x+'px '+g.y+'px';
+ $('zoom-level').textContent=Math.round(view.scale*100)+'%';
+ const degrees=Math.round(view.angle*180/Math.PI),rotation=$('rotation-reset');
+ rotation.textContent=degrees+'°';rotation.classList.toggle('is-rotated',Math.abs(view.angle)>.001);
+ rotation.setAttribute('aria-label','Restablecer rotación del lienzo, actual '+degrees+' grados');
+ positionOrbit();
+}
 function fit(){
  const ns=visibleNodes(map);if(!ns.length)return;
- const minX=Math.min(...ns.map(n=>n.x-120)),maxX=Math.max(...ns.map(n=>n.x+120)),minY=Math.min(...ns.map(n=>n.y-48)),maxY=Math.max(...ns.map(n=>n.y+48));
  const w=board.clientWidth,h=board.clientHeight,pad=Math.min(112,w*.12,h*.16);
- view.scale=Math.max(.12,Math.min(1.15,(w-pad*2)/(maxX-minX),(h-pad*2)/(maxY-minY)));view.x=w/2-(minX+maxX)/2*view.scale;view.y=h/2-(minY+maxY)/2*view.scale;updateView();
+ const rects=ns.map(n=>{const el=elements.get(n.id);return {x:n.x,y:n.y,halfWidth:Math.max(120,(el?.offsetWidth??186)/2+12),halfHeight:Math.max(48,(el?.offsetHeight??58)/2+10)};});
+ view=fitCamera(view,rects,w,h,pad);updateView();
 }
-function zoomAt(next,x=board.clientWidth/2,y=board.clientHeight/2){
- const s=Math.max(.12,Math.min(3,next));view.x=x-(x-view.x)*s/view.scale;view.y=y-(y-view.y)*s/view.scale;view.scale=s;updateView();
+function zoomAt(scale,x=board.clientWidth/2,y=board.clientHeight/2){
+ const anchor={x,y};view=transformCamera(view,anchor,anchor,{scale});updateView();
+}
+function rotateAt(angle,x=board.clientWidth/2,y=board.clientHeight/2){
+ const anchor={x,y};view=transformCamera(view,anchor,anchor,{angle});updateView();
 }
 const elements=new Map();
 function renderEdges(){
@@ -131,8 +146,8 @@ function change(fn){const before=clone();fn();history(before);render();persist()
 function showPanel(open){if(open&&overlayInspector())showOrbit(false);panelOpen=open;inspector.hidden=!open;$('toggle-inspector').setAttribute('aria-expanded',String(open));}
 function focusNodeTitle(){if(!current())return;showOrbit(false);showPanel(true);requestAnimationFrame(()=>{$('node-title').focus();$('node-title').select();});}
 function createIdea(sibling=false){const n=current();const parent=sibling?n?.parent:n?.id;if(!parent)return;
- change(()=>{const child=addNode(map,parent);selected=child.id;});const p=current();const x=p.x*view.scale+view.x,y=p.y*view.scale+view.y;
- if(x<100||x>board.clientWidth-100||y<90||y>board.clientHeight-90){view.x=board.clientWidth/2-p.x*view.scale;view.y=board.clientHeight/2-p.y*view.scale;updateView();}
+ change(()=>{const child=addNode(map,parent);selected=child.id;});const {x,y}=worldToScreen(view,current());
+ if(x<100||x>board.clientWidth-100||y<90||y>board.clientHeight-90){view.x+=board.clientWidth/2-x;view.y+=board.clientHeight/2-y;updateView();}
  focusNodeTitle();
 }
 function restore(from,to){if(!from.length)return;to.push(clone());map=from.pop();render();persist();}
@@ -148,26 +163,36 @@ bindField('node-title',()=>current()?.title,v=>{if(current())current().title=v.t
 bindField('node-notes',()=>current()?.notes,v=>{if(current())current().notes=v;});
 $('add-child').onclick=()=>createIdea();$('add-sibling').onclick=()=>createIdea(true);$('delete-node').onclick=deleteIdea;$('collapse').onclick=toggleCollapse;
 $('undo').onclick=()=>restore(undo,redo);$('redo').onclick=()=>restore(redo,undo);
+$('rotation-reset').onclick=()=>rotateAt(0);
 $('zoom-in').onclick=()=>zoomAt(view.scale*1.2);$('zoom-out').onclick=()=>zoomAt(view.scale/1.2);$('zoom-level').onclick=()=>zoomAt(1);$('fit').onclick=fit;
 $('toggle-inspector').onclick=()=>showPanel(!panelOpen);$('close-inspector').onclick=()=>showPanel(false);$('select-root').onclick=()=>select(ROOT,true);
 $('export-map').onclick=download;$('import-map').onclick=()=>$('import-file').click();$('import-file').onchange=e=>{importFile(e.target.files[0]);e.target.value='';};
 $('new-map').onclick=async()=>{if(await confirmAction('Crear un nuevo mapa','El mapa actual será reemplazado. Puedes exportarlo antes o deshacer el cambio.')){change(()=>{map=makeMap();selected=ROOT;});fit();focusNodeTitle();}};
-board.addEventListener('wheel',e=>{e.preventDefault();const r=board.getBoundingClientRect();zoomAt(view.scale*Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+board.addEventListener('wheel',e=>{
+ e.preventDefault();const p=point(e),unit=e.deltaMode===1?16:e.deltaMode===2?board.clientHeight:1;
+ const delta=(e.deltaY||e.deltaX)*unit;
+ if(e.shiftKey)rotateAt(view.angle+delta*.004,p.x,p.y);
+ else zoomAt(view.scale*Math.exp(-delta*.0015),p.x,p.y);
+},{passive:false});
 function point(e){const r=board.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
-const pinchInfo=()=>{const [a,b]=[...pointers.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};};
+const pinchInfo=()=>{const [a,b]=[...pointers.values()];return gestureSnapshot(a,b);};
 board.addEventListener('pointerdown',e=>{
- if(e.target.closest('.board-toolbar,.board-bottom,.node-orbit,.orbit-palette')||e.button>0&&e.pointerType==='mouse')return;
- const p=point(e);pointers.set(e.pointerId,p);board.setPointerCapture(e.pointerId);showOrbit(false);if(pointers.size===2){if(drag?.kind==='node'&&drag.moved){history(drag.before);persist();}drag=null;pinch=pinchInfo();return;}if(pointers.size>2)return;
+ if(e.target.closest('.board-toolbar,.board-bottom,.node-orbit,.orbit-palette')||pointers.size>=2||e.button>0&&e.pointerType==='mouse')return;
+ const p=point(e);pointers.set(e.pointerId,p);board.setPointerCapture(e.pointerId);showOrbit(false);if(pointers.size===2){
+  // A second finger switches to a camera gesture, not a map edit.
+  if(drag?.kind==='node'&&drag.moved){const n=map.nodes.find(n=>n.id===drag.id);n.x=drag.x;n.y=drag.y;renderNodes();}
+  drag=null;pinch=pinchInfo();return;
+ }
  if(document.activeElement?.matches('input,textarea'))document.activeElement.blur();
  board.focus({preventScroll:true});
- const el=e.target.closest('.node');if(el){select(el.dataset.id);const n=current();drag={kind:'node',id:n.id,start:p,x:n.x,y:n.y,before:clone(),moved:false};}else{drag={kind:'pan',start:p,x:view.x,y:view.y,moved:false};}
+ const el=e.target.closest('.node');if(el){select(el.dataset.id);const n=current();drag={kind:'node',id:n.id,start:p,grab:screenToWorld(view,p),x:n.x,y:n.y,before:clone(),moved:false};}else{drag={kind:'pan',start:p,x:view.x,y:view.y,moved:false};}
  board.classList.add('dragging');
 });
 board.addEventListener('pointermove',e=>{
  if(!pointers.has(e.pointerId))return;const p=point(e);pointers.set(e.pointerId,p);
- if(pinch&&pointers.size===2){const next=pinchInfo();zoomAt(view.scale*next.d/Math.max(1,pinch.d),pinch.x,pinch.y);view.x+=next.x-pinch.x;view.y+=next.y-pinch.y;pinch=next;updateView();return;}
+ if(pinch&&pointers.size===2){const next=pinchInfo();view=applyGesture(view,pinch,next);pinch=next;updateView();return;}
  if(!drag||pointers.size!==1)return;const dx=p.x-drag.start.x,dy=p.y-drag.start.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(!drag.moved)return;
- if(drag.kind==='pan'){view.x=drag.x+dx;view.y=drag.y+dy;updateView();}else{const n=map.nodes.find(n=>n.id===drag.id);n.x=drag.x+dx/view.scale;n.y=drag.y+dy/view.scale;const el=elements.get(n.id);el.style.left=n.x+'px';el.style.top=n.y+'px';renderEdges();}
+ if(drag.kind==='pan'){view.x=drag.x+dx;view.y=drag.y+dy;updateView();}else{const n=map.nodes.find(n=>n.id===drag.id);const pointer=screenToWorld(view,p);n.x=drag.x+pointer.x-drag.grab.x;n.y=drag.y+pointer.y-drag.grab.y;const el=elements.get(n.id);el.style.left=n.x+'px';el.style.top=n.y+'px';renderEdges();}
 });
 function release(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(pinch){pinch=null;drag=null;}else if(drag?.kind==='node'){if(drag.moved){history(drag.before);persist();}if(e.type==='pointerup'){if(!drag.moved&&overlayInspector()&&panelOpen)showPanel(false);showOrbit(true);}}else if(drag?.kind==='pan'&&!drag.moved&&e.type==='pointerup')select(null);drag=null;board.classList.remove('dragging');}
 board.addEventListener('pointerup',release);board.addEventListener('pointercancel',release);
@@ -179,6 +204,7 @@ document.addEventListener('keydown',e=>{
  const mod=e.ctrlKey||e.metaKey;
  if(mod&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?restore(redo,undo):restore(undo,redo);return;}
  if(mod&&e.key.toLowerCase()==='y'){e.preventDefault();restore(redo,undo);return;}
+ if(!mod&&(e.target===board||e.target.closest('.node'))){const k=e.key.toLowerCase();if(k==='q'||k==='e'){e.preventDefault();rotateAt(view.angle+(k==='q'?-1:1)*Math.PI/12);return;}}
  if(e.target.closest('button')||mod)return;
  if(e.key==='Tab'&&!e.shiftKey&&e.target===board&&current()){e.preventDefault();createIdea();}
  else if(e.key==='Enter'&&current()&&current().id!==ROOT){e.preventDefault();createIdea(true);}
@@ -188,7 +214,7 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('install').hidden=true;}};
 window.addEventListener('appinstalled',()=>{$('install').hidden=true;installPrompt=null;});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=4').catch(()=>{});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=5').catch(()=>{});
 showPanel(panelOpen);render();requestAnimationFrame(fit);
 let previousBoardSize={width:board.clientWidth,height:board.clientHeight};
 function resizeBoard(){
@@ -196,10 +222,10 @@ function resizeBoard(){
  if(!next.width||!next.height)return;
  if(next.width!==old.width||next.height!==old.height){
   // Keep the same map-space point at the center of the resized canvas.
-  const n=current(),wasVisible=n&&n.x*view.scale+view.x>=0&&n.x*view.scale+view.x<=old.width&&n.y*view.scale+view.y>=0&&n.y*view.scale+view.y<=old.height;
+  const n=current(),pos=n?worldToScreen(view,n):null,wasVisible=pos&&pos.x>=0&&pos.x<=old.width&&pos.y>=0&&pos.y<=old.height;
   view.x+=(next.width-old.width)/2;view.y+=(next.height-old.height)/2;
   if(wasVisible&&panelOpen&&matchMedia('(orientation:portrait)').matches){
-   const px=n.x*view.scale+view.x,py=n.y*view.scale+view.y,padX=Math.min(70,next.width/4),padY=Math.min(70,next.height/4);
+   const {x:px,y:py}=worldToScreen(view,n),padX=Math.min(70,next.width/4),padY=Math.min(70,next.height/4);
    view.x+=Math.max(padX,Math.min(next.width-padX,px))-px;
    view.y+=Math.max(padY,Math.min(next.height-padY,py))-py;
   }

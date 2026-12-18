@@ -43,3 +43,7 @@ Para actualizar los recursos offline, incrementa la versión de la clave de cach
 Toca o haz clic en una idea para mostrar sus controles alrededor del nodo: editar, cambiar color, crear una rama o una idea hermana, plegar/desplegar y eliminar (según corresponda). No giran ni cambian de tamaño con el zoom. Al arrastrar se ocultan temporalmente; un toque en el fondo los cierra. El panel de propiedades sigue disponible para editar detalles.
 
 En orientación vertical el panel de propiedades se acopla abajo (en tablet usa dos columnas); en horizontal permanece al lado derecho. El lienzo conserva su zoom y centro al cambiar de tamaño.
+
+## Cámara rotatoria
+
+Gira el lienzo con dos dedos mientras haces zoom y lo desplazas. Los textos, las ideas, los conectores y la retícula giran juntos; la interfaz y las acciones orbitantes permanecen derechas. En escritorio, usa Mayús + rueda o Q/E con el lienzo enfocado. El indicador de grados restablece la rotación a 0°. Ajustar mapa conserva el ángulo actual. La orientación es solo de la cámara, no modifica el JSON.
