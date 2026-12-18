@@ -1,5 +1,5 @@
-import {COLORS,ROOT,makeMap,visibleNodes,addNode,removeNode,descendants,validateMap} from './model.js?v=3';
-import {layoutOrbit} from './orbit.js?v=3';
+import {COLORS,ROOT,makeMap,visibleNodes,addNode,removeNode,descendants,validateMap} from './model.js?v=4';
+import {layoutOrbit} from './orbit.js?v=4';
 const $=id=>document.getElementById(id);
 const board=$('board'),world=$('world'),nodesEl=$('nodes'),edgesEl=$('connections'),inspector=$('inspector');
 const orbitEl=$('node-orbit'),paletteEl=$('orbit-palette');
@@ -8,6 +8,7 @@ let loadError=false;
 let map;
 try{const stored=localStorage.getItem(KEY);map=stored?validateMap(JSON.parse(stored)):makeMap(true);}catch{map=makeMap(true);loadError=true;}
 let selected=ROOT,view={x:0,y:0,scale:1},undo=[],redo=[],toastTimer,installPrompt=null;
+const overlayInspector=()=>matchMedia("(max-width:650px) and (orientation:landscape)").matches;
 let panelOpen=innerWidth>650,drag=null,pointers=new Map(),pinch=null,orbitOpen=false;
 const clone=()=>structuredClone(map);
 const current=()=>map.nodes.find(n=>n.id===selected);
@@ -127,7 +128,7 @@ function toggleOrbitPalette(){
  orbitEl.querySelector('[data-action="color"]')?.setAttribute('aria-expanded','true');positionPalette();
 }
 function change(fn){const before=clone();fn();history(before);render();persist();}
-function showPanel(open){if(open&&innerWidth<=650)showOrbit(false);panelOpen=open;inspector.hidden=!open;$('toggle-inspector').setAttribute('aria-expanded',String(open));}
+function showPanel(open){if(open&&overlayInspector())showOrbit(false);panelOpen=open;inspector.hidden=!open;$('toggle-inspector').setAttribute('aria-expanded',String(open));}
 function focusNodeTitle(){if(!current())return;showOrbit(false);showPanel(true);requestAnimationFrame(()=>{$('node-title').focus();$('node-title').select();});}
 function createIdea(sibling=false){const n=current();const parent=sibling?n?.parent:n?.id;if(!parent)return;
  change(()=>{const child=addNode(map,parent);selected=child.id;});const p=current();const x=p.x*view.scale+view.x,y=p.y*view.scale+view.y;
@@ -168,7 +169,7 @@ board.addEventListener('pointermove',e=>{
  if(!drag||pointers.size!==1)return;const dx=p.x-drag.start.x,dy=p.y-drag.start.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(!drag.moved)return;
  if(drag.kind==='pan'){view.x=drag.x+dx;view.y=drag.y+dy;updateView();}else{const n=map.nodes.find(n=>n.id===drag.id);n.x=drag.x+dx/view.scale;n.y=drag.y+dy/view.scale;const el=elements.get(n.id);el.style.left=n.x+'px';el.style.top=n.y+'px';renderEdges();}
 });
-function release(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(pinch){pinch=null;drag=null;}else if(drag?.kind==='node'){if(drag.moved){history(drag.before);persist();}if(e.type==='pointerup'){if(!drag.moved&&innerWidth<=650&&panelOpen)showPanel(false);showOrbit(true);}}else if(drag?.kind==='pan'&&!drag.moved&&e.type==='pointerup')select(null);drag=null;board.classList.remove('dragging');}
+function release(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(pinch){pinch=null;drag=null;}else if(drag?.kind==='node'){if(drag.moved){history(drag.before);persist();}if(e.type==='pointerup'){if(!drag.moved&&overlayInspector()&&panelOpen)showPanel(false);showOrbit(true);}}else if(drag?.kind==='pan'&&!drag.moved&&e.type==='pointerup')select(null);drag=null;board.classList.remove('dragging');}
 board.addEventListener('pointerup',release);board.addEventListener('pointercancel',release);
 board.addEventListener('dblclick',e=>{if(e.target.closest('.node'))focusNodeTitle();});
 nodesEl.addEventListener('click',e=>{if(e.detail===0&&e.target.closest('.node'))select(e.target.closest('.node').dataset.id,true);});
@@ -187,5 +188,22 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('install').hidden=true;}};
 window.addEventListener('appinstalled',()=>{$('install').hidden=true;installPrompt=null;});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=3').catch(()=>{});
-showPanel(panelOpen);render();requestAnimationFrame(fit);if('ResizeObserver'in window)new ResizeObserver(positionOrbit).observe(board);if(loadError)toast('No fue posible recuperar el mapa anterior.');
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=4').catch(()=>{});
+showPanel(panelOpen);render();requestAnimationFrame(fit);
+let previousBoardSize={width:board.clientWidth,height:board.clientHeight};
+function resizeBoard(){
+ const next={width:board.clientWidth,height:board.clientHeight},old=previousBoardSize;
+ if(!next.width||!next.height)return;
+ if(next.width!==old.width||next.height!==old.height){
+  // Keep the same map-space point at the center of the resized canvas.
+  const n=current(),wasVisible=n&&n.x*view.scale+view.x>=0&&n.x*view.scale+view.x<=old.width&&n.y*view.scale+view.y>=0&&n.y*view.scale+view.y<=old.height;
+  view.x+=(next.width-old.width)/2;view.y+=(next.height-old.height)/2;
+  if(wasVisible&&panelOpen&&matchMedia('(orientation:portrait)').matches){
+   const px=n.x*view.scale+view.x,py=n.y*view.scale+view.y,padX=Math.min(70,next.width/4),padY=Math.min(70,next.height/4);
+   view.x+=Math.max(padX,Math.min(next.width-padX,px))-px;
+   view.y+=Math.max(padY,Math.min(next.height-padY,py))-py;
+  }
+  previousBoardSize=next;updateView();
+ }else positionOrbit();
+}
+if('ResizeObserver'in window)new ResizeObserver(resizeBoard).observe(board);else window.addEventListener('resize',resizeBoard);if(loadError)toast('No fue posible recuperar el mapa anterior.');

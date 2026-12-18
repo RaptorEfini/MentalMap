@@ -41,3 +41,5 @@ Para actualizar los recursos offline, incrementa la versión de la clave de cach
 ## Acciones contextuales
 
 Toca o haz clic en una idea para mostrar sus controles alrededor del nodo: editar, cambiar color, crear una rama o una idea hermana, plegar/desplegar y eliminar (según corresponda). No giran ni cambian de tamaño con el zoom. Al arrastrar se ocultan temporalmente; un toque en el fondo los cierra. El panel de propiedades sigue disponible para editar detalles.
+
+En orientación vertical el panel de propiedades se acopla abajo (en tablet usa dos columnas); en horizontal permanece al lado derecho. El lienzo conserva su zoom y centro al cambiar de tamaño.

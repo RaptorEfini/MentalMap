@@ -1,5 +1,5 @@
-const CACHE='mentalmap-v3';
-const FILES=['./','./index.html','./src/styles.css?v=3','./src/app.js?v=3','./src/model.js?v=3','./src/orbit.js?v=3','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
+const CACHE='mentalmap-v4';
+const FILES=['./','./index.html','./src/styles.css?v=4','./src/app.js?v=4','./src/model.js?v=4','./src/orbit.js?v=4','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES.map(file=>new Request(file,{cache:'reload'}))))));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('mentalmap-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

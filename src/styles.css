@@ -28,3 +28,31 @@
 .orbit-palette .swatch:focus-visible{outline:2px solid white;outline-offset:-2px}
 .board-toolbar,.board-bottom{z-index:4}
 @media (hover:none){.orbit-action:hover{background:#202c3b;color:#e8edf5;border-color:#48586a}.orbit-action[data-action=child]:hover{background:var(--accent);color:#09251f;border-color:var(--accent)}.orbit-action[data-action=remove]:hover{background:#35252e;color:#f0a2aa;border-color:#754452}}
+
+/* Portrait gives the canvas the full width, with a docked editing panel. */
+@media (orientation:portrait){
+ .workspace{flex-direction:column}
+ .board{flex:1 1 0;min-height:0;width:100%}
+ .inspector{position:relative;inset:auto;flex:0 1 auto;width:100%;min-height:0;max-height:min(44dvh,430px);border-left:0;border-top:1px solid var(--border);padding:12px 18px max(12px,env(safe-area-inset-bottom,0px));box-shadow:0 -8px 24px #0004;overscroll-behavior:contain;min-width:0}
+ .panel-heading{align-items:center;margin-bottom:12px;flex-shrink:0}
+ .panel-heading>div{display:flex;align-items:baseline;gap:10px}
+ .panel-heading h1{font-size:18px;margin:0}
+ .panel-heading .icon-btn{width:44px;height:44px}
+ .selection-label{margin-bottom:12px}
+ .inspector textarea{font-size:16px;margin-bottom:12px;min-width:0}
+ .panel-divider{margin:15px 0 12px}
+ .panel-action{min-height:44px}
+ .panel-footer{margin-top:0;padding-top:10px}
+ .node-editor-fields,.node-editor-actions{min-width:0}
+}
+@media (orientation:portrait) and (min-width:651px){
+ #node-properties{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start;gap:24px}
+ .node-editor-actions{border-left:1px solid var(--border);padding-left:22px}
+ .node-editor-fields textarea:last-child{margin-bottom:0}
+ .node-editor-actions .panel-action:last-child{margin-bottom:0}
+}
+@media (orientation:portrait) and (max-width:650px){
+ .inspector{padding-inline:14px}
+ .panel-heading>div .eyebrow{display:none}
+ .panel-heading{margin-bottom:8px}
+}
