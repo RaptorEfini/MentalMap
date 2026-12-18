@@ -1,7 +1,8 @@
-import {COLORS,ROOT,makeMap,visibleNodes,addNode,addDetachedNode,removeNode,descendants,validateMap} from './model.js?v=8';
-import {layoutOrbit} from './orbit.js?v=8';
-import {worldToScreen,screenToWorld,transformCamera,gestureSnapshot,applyGesture,fitCamera,gridGeometry,screenAlignedPlacement,normalizeAngle,edgeCurve} from './camera.js?v=8';
-import {createHold,HOLD_SLOP} from './hold.js?v=8';
+import {COLORS,ROOT,makeMap,visibleNodes,addNode,addDetachedNode,removeNode,descendants,validateMap} from './model.js?v=9';
+import {layoutOrbit} from './orbit.js?v=9';
+import {worldToScreen,screenToWorld,transformCamera,gestureSnapshot,applyGesture,fitCamera,gridGeometry,screenAlignedPlacement,normalizeAngle,edgeCurve} from './camera.js?v=9';
+import {createHold,HOLD_SLOP} from './hold.js?v=9';
+import {createViewportController,compareViewport} from './viewport.js?v=9';
 const $=id=>document.getElementById(id);
 const board=$('board'),world=$('world'),nodesEl=$('nodes'),edgesEl=$('connections'),inspector=$('inspector');
 const orbitEl=$('node-orbit'),paletteEl=$('orbit-palette'),gridEl=$('canvas-grid'),holdMarker=$('hold-marker');
@@ -18,7 +19,7 @@ const phone=matchMedia("(max-width:650px), (max-height:500px) and (pointer:coars
 const portrait=matchMedia("(orientation:portrait)");
 const overlayInspector=()=>phone.matches&&!portrait.matches&&innerWidth<560;
 const workspace=board.parentElement;
-let sheetExpanded=false;
+let sheetExpanded=false,writing=null,cameraResizeGuard=0;
 let panelOpen=!phone.matches,drag=null,pointers=new Map(),pinch=null,orbitOpen=false;
 const clone=()=>structuredClone(map);
 const current=()=>map.nodes.find(n=>n.id===selected);
@@ -173,7 +174,9 @@ function showPanel(open){
  $('toggle-inspector').title=open?'Ocultar propiedades':'Mostrar propiedades';
 }
 function focusNodeTitle(){
- if(!current())return;showOrbit(false);showPanel(true);
+ if(!current())return;
+ if(touchEditing())startWriting('node');
+ showOrbit(false);showPanel(true);
  // Direct focus in the tap handler also allows the virtual keyboard on iOS.
  inspector.scrollTop=0;$('inspector-body').scrollTop=0;
  $('node-title').focus({preventScroll:true});$('node-title').select();
@@ -204,16 +207,104 @@ sheetHandle.addEventListener('pointerup',e=>{
 });
 sheetHandle.addEventListener('pointercancel',()=>{sheetDrag=null;skipSheetClick=false;});
 sheetHandle.onclick=e=>{if(skipSheetClick&&e.detail){skipSheetClick=false;return;}skipSheetClick=false;setSheetExpanded(!sheetExpanded);};
-function syncViewport(){
- const vv=window.visualViewport,compact=phone.matches;
- // Respect the available height above the virtual keyboard, without following browser pinch zoom.
- if(compact&&vv&&vv.height>0&&Math.abs(vv.scale-1)<.01)document.documentElement.style.setProperty('--app-viewport-height',Math.round(vv.height)+'px');
- else document.documentElement.style.removeProperty('--app-viewport-height');
+// The editor can float above the visual viewport without resizing or
+// reparenting the actual focused field (important for iOS).
+const touchEditing=()=>phone.matches||matchMedia('(any-pointer:coarse)').matches;
+const fieldKind=el=>el?.id==='map-title'?'map':el?.id==='node-title'||el?.id==='node-notes'?'node':null;
+const topbar=document.querySelector('.topbar');
+function setWritingKind(kind){
+ document.body.classList.toggle('writing-node',kind==='node');
+ document.body.classList.toggle('writing-map',kind==='map');
 }
-window.visualViewport?.addEventListener('resize',syncViewport);
-phone.addEventListener('change',()=>{setMenu('file',false);setMenu('zoom',false);syncViewport();});
-portrait.addEventListener('change',()=>{setMenu('file',false);setMenu('zoom',false);setSheetExpanded(false);syncViewport();});
-syncViewport();
+function startWriting(kind){
+ if(!touchEditing())return;
+ if(writing){
+  clearTimeout(writing.timeout);clearTimeout(writing.recovery);writing.recovery=null;writing.closing=false;writing.kind=kind;setWritingKind(kind);
+ }else{
+  const root=document.documentElement.style;
+  const dimensions={shell:document.body.clientHeight,header:topbar.offsetHeight,
+   'board-width':board.clientWidth,'board-height':board.clientHeight};
+  for(const [key,value] of Object.entries(dimensions))root.setProperty('--writing-'+key,value+'px');
+  writing={kind,baseline:viewportController.read(),restorePanel:panelOpen,restoreOrbit:orbitOpen,
+   closing:false,sawReduction:false,timeout:null,recovery:null};
+  document.body.classList.add('is-writing');setWritingKind(kind);
+  hold.cancel();setMenu('file',false);setMenu('zoom',false);showOrbit(false);
+  previousBoardSize={width:board.clientWidth,height:board.clientHeight};
+ }
+ viewportController.sync();
+}
+function revealWritingField(){
+ if(!writing||writing.kind!=='node'||writing.closing)return;
+ const field=document.activeElement;
+ if(fieldKind(field)!=='node')return;
+ const scroller=$('inspector-body'),box=scroller.getBoundingClientRect(),rect=field.getBoundingClientRect();
+ if(!box.height)return;
+ const top=box.top+4,bottom=box.bottom-4;
+ // Scroll only the editor's internal scroller, never the document/canvas.
+ if(rect.top<top||rect.height>bottom-top)scroller.scrollTop+=rect.top-top;
+ else if(rect.bottom>bottom)scroller.scrollTop+=rect.bottom-bottom;
+}
+function completeWriting(session=writing){
+ if(!session||session!==writing)return;
+ clearTimeout(session.timeout);clearTimeout(session.recovery);
+ writing=null;
+ // Some engines deliver one last layout resize after the visual viewport has recovered.
+ cameraResizeGuard=performance.now()+500;
+ document.body.classList.remove('is-writing','writing-node','writing-map','has-viewport-reduction');
+ for(const key of ['shell','header','board-width','board-height'])document.documentElement.style.removeProperty('--writing-'+key);
+ if(!session.restorePanel&&panelOpen)showPanel(false);
+ // Absorb the layout restoration without re-centering the camera.
+ previousBoardSize={width:board.clientWidth,height:board.clientHeight};updateView();
+ if(session.restoreOrbit&&!panelOpen&&current())showOrbit(true);
+}
+function finishWriting(){
+ const session=writing;if(!session||session.closing)return;
+ session.closing=true;clearTimeout(session.recovery);session.recovery=null;
+ if(fieldKind(document.activeElement))document.activeElement.blur();
+ const {reduced}=compareViewport(session.baseline,viewportController.read());
+ if(!reduced){completeWriting(session);return;}
+ // Keep the canvas frozen throughout keyboard dismissal. Recovery is driven
+ // by viewport events; the timeout only releases a session if geometry never returns.
+ session.timeout=setTimeout(()=>completeWriting(session),1200);
+}
+function writingViewportChanged(rect){
+ const session=writing;if(!session)return;
+ const {reduced,comparable}=compareViewport(session.baseline,rect);
+ document.body.classList.toggle('has-viewport-reduction',reduced);
+ if(session.closing){if(!reduced)completeWriting(session);return;}
+ if(reduced){
+  session.sawReduction=true;clearTimeout(session.recovery);session.recovery=null;
+ }else if(session.sawReduction&&comparable&&session.recovery===null){
+  // A native keyboard can hide without blurring a field. Require recovery
+  // to settle briefly, so changing fields doesn't prematurely close editing.
+  session.recovery=setTimeout(()=>{
+   session.recovery=null;
+   if(writing===session&&!session.closing){
+    const current=compareViewport(session.baseline,viewportController.read());
+    if(current.comparable&&!current.reduced)finishWriting();
+   }
+  },160);
+ }
+ revealWritingField();
+}
+document.addEventListener('focusin',e=>{
+ const kind=fieldKind(e.target);
+ if(kind&&touchEditing()){startWriting(kind);requestAnimationFrame(revealWritingField);}
+});
+document.addEventListener('focusout',e=>{
+ if(!writing||!fieldKind(e.target))return;
+ requestAnimationFrame(()=>{if(writing&&!fieldKind(document.activeElement))finishWriting();});
+});
+for(const id of ['finish-writing','finish-map-title']){
+ $(id).addEventListener('pointerdown',e=>e.preventDefault());
+ $(id).onclick=finishWriting;
+}
+phone.addEventListener('change',()=>{setMenu('file',false);setMenu('zoom',false);});
+portrait.addEventListener('change',()=>{
+ setMenu('file',false);setMenu('zoom',false);
+ // A keyboard may change the CSS orientation on some browsers.
+ if(!writing)setSheetExpanded(false);
+});
 
 function createIdea(sibling=false){const n=current();const parent=sibling?n?.parent:n?.id;if(!parent)return;
  change(()=>{const child=addNode(map,parent,'Nueva idea',normalizeAngle(-view.angle));selected=child.id;});const {x,y}=worldToScreen(view,current());
@@ -248,7 +339,7 @@ $('toggle-inspector').onclick=()=>showPanel(!panelOpen);$('close-inspector').onc
 $('export-map').onclick=download;$('import-map').onclick=()=>$('import-file').click();$('import-file').onchange=e=>{importFile(e.target.files[0]);e.target.value='';};
 $('new-map').onclick=async()=>{if(await confirmAction('Crear un nuevo mapa','El mapa actual será reemplazado. Puedes exportarlo antes o deshacer el cambio.')){change(()=>{map=makeMap();selected=ROOT;});fit();focusNodeTitle();}};
 board.addEventListener('wheel',e=>{
- e.preventDefault();hold.cancel();const p=point(e),unit=e.deltaMode===1?16:e.deltaMode===2?board.clientHeight:1;
+ e.preventDefault();if(writing)return;hold.cancel();const p=point(e),unit=e.deltaMode===1?16:e.deltaMode===2?board.clientHeight:1;
  const delta=(e.deltaY||e.deltaX)*unit;
  if(e.shiftKey)rotateAt(view.angle+delta*.004,p.x,p.y);
  else zoomAt(view.scale*Math.exp(-delta*.0015),p.x,p.y);
@@ -256,6 +347,7 @@ board.addEventListener('wheel',e=>{
 function point(e){const r=board.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
 const pinchInfo=()=>{const [a,b]=[...pointers.values()];return gestureSnapshot(a,b);};
 board.addEventListener('pointerdown',e=>{
+ if(writing){e.preventDefault();finishWriting();return;}
  if(e.target.closest('.canvas-controls,.node-orbit,.orbit-palette')||pointers.size>=2||e.button>0&&e.pointerType==='mouse')return;
  const p=point(e);pointers.set(e.pointerId,p);board.setPointerCapture(e.pointerId);showOrbit(false);if(pointers.size===2){
   hold.cancel();
@@ -297,6 +389,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)hold.cancel
 board.addEventListener('dblclick',e=>{if(e.target.closest('.node'))focusNodeTitle();});
 nodesEl.addEventListener('click',e=>{if(e.detail===0&&e.target.closest('.node'))select(e.target.closest('.node').dataset.id,true);});
 document.addEventListener('keydown',e=>{
+ if(writing&&e.key==='Escape'){e.preventDefault();finishWriting();return;}
+ if(writing)return;
  if(e.target.closest('input,textarea,dialog')||$('confirm-dialog').open)return;
  if(e.key==='Escape')hold.cancel();
  if(e.key==='Escape'&&(menuOpen('file')||menuOpen('zoom'))){e.preventDefault();const name=menuOpen('file')?'file':'zoom';setMenu(name,false);$(name+'-menu').focus();return;}
@@ -314,13 +408,14 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('install').hidden=true;}};
 window.addEventListener('appinstalled',()=>{$('install').hidden=true;installPrompt=null;});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=8').catch(()=>{});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=9').catch(()=>{});
 showPanel(panelOpen);render();requestAnimationFrame(fit);
 let previousBoardSize={width:board.clientWidth,height:board.clientHeight};
 function resizeBoard(){
  const next={width:board.clientWidth,height:board.clientHeight},old=previousBoardSize;
  if(!next.width||!next.height)return;
  if(next.width!==old.width||next.height!==old.height){
+  if(writing||performance.now()<cameraResizeGuard){previousBoardSize=next;updateView();return;}
   // Keep the same map-space point at the center of the resized canvas.
   const n=current(),pos=n?worldToScreen(view,n):null,wasVisible=pos&&pos.x>=0&&pos.x<=old.width&&pos.y>=0&&pos.y<=old.height;
   view.x+=(next.width-old.width)/2;view.y+=(next.height-old.height)/2;
@@ -332,4 +427,5 @@ function resizeBoard(){
   previousBoardSize=next;updateView();
  }else positionOrbit();
 }
+const viewportController=createViewportController({onChange:writingViewportChanged});
 if('ResizeObserver'in window)new ResizeObserver(resizeBoard).observe(board);else window.addEventListener('resize',resizeBoard);if(loadError)toast('No fue posible recuperar el mapa anterior.');

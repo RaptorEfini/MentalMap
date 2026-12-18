@@ -52,7 +52,7 @@ Gira el lienzo con dos dedos mientras haces zoom y lo desplazas. Los textos, las
 
 En pantallas compactas, el encabezado deja el nombre del mapa y un menú (…) con Nuevo, Importar, Exportar e Instalar (cuando está disponible). La barra de navegación queda al pie del lienzo: deshacer, rehacer, ajustar, propiedades, rotación y zoom. Toca el porcentaje para mostrar los botones de zoom. Los gestos de dos dedos siguen activos.
 
-En vertical, el panel de propiedades empieza cerrado. Toca o desliza hacia arriba su asa para ampliarlo; vuelve a tocarla o deslízala hacia abajo para contraerlo. Un deslizamiento hacia abajo desde el panel compacto lo cierra. El contenido del panel se puede desplazar y se adapta al teclado virtual.
+En vertical, el panel de propiedades empieza cerrado. Toca o desliza hacia arriba su asa para ampliarlo; vuelve a tocarla o deslízala hacia abajo para contraerlo. Un deslizamiento hacia abajo desde el panel compacto lo cierra. El contenido del panel se puede desplazar. Al enfocar un campo en un dispositivo táctil, se activa un modo escritura separado del lienzo.
 
 ## Ideas independientes
 
@@ -65,3 +65,10 @@ Las ideas independientes tienen `parent: null` en el JSON y pueden tener sus pro
 Las ideas nuevas nacen derechas respecto a la pantalla en el ángulo actual de la cámara. Por ejemplo, gira la cámara a 89° y crea una idea: al restablecer la cámara a 0°, la idea conserva su inclinación de -89° en el mapa. Lo mismo aplica a las ramas e ideas hermanas nuevas. Girar la cámara después no cambia la orientación almacenada.
 
 La propiedad `angle` (radianes, respecto al mapa) es opcional en archivos anteriores y se interpreta como 0 si falta. El ajuste de mapa incluye las esquinas de las ideas rotadas, y los conectores se anclan a sus lados locales.
+
+
+## Modo escritura y viewport visual
+
+En celular y tablet, al editar el título o las notas se abre un editor flotante sobre el área visible, usando los mismos campos de la interfaz normal. También funciona al renombrar el mapa. Los controles del lienzo se ocultan mientras escribes. Toca **Listo** (o el lienzo) para terminar; el panel recupera su estado previo, sin ajustar el zoom, la rotación ni el desplazamiento de la cámara.
+
+`src/viewport.js` es el controlador reutilizable: publica el rectángulo de `window.visualViewport` (incluyendo sus offsets) como variables CSS `--visual-*`, con fallback al viewport de ventana. Agrupa eventos de resize/scroll en requestAnimationFrame. El modo escritura congela la geometría del lienzo mientras se abre o cierra el teclado; no depende de una altura de teclado fija. La activación por foco táctil también funciona con teclado físico; un teclado flotante que no reduzca el viewport puede seguir cubriendo contenido porque el navegador no informa su geometría.

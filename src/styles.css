@@ -1,5 +1,5 @@
 :root{color-scheme:dark;--background:#10151d;--panel:#151c26;--border:#2a3442;--muted:#8d9bad;--text:#e8edf5;--accent:#79e3c5;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px}
-*{box-sizing:border-box}body{margin:0;background:var(--background);color:var(--text);height:var(--app-viewport-height,100dvh);display:flex;flex-direction:column;overflow:hidden}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,.board:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:disabled{opacity:.35;cursor:default}[hidden]{display:none!important}
+*{box-sizing:border-box}body{margin:0;background:var(--background);color:var(--text);height:100dvh;display:flex;flex-direction:column;overflow:hidden}button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,.board:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:disabled{opacity:.35;cursor:default}[hidden]{display:none!important}
 .topbar{height:68px;display:flex;align-items:center;gap:24px;padding:0 24px;border-bottom:1px solid var(--border);background:#141b24;z-index:4;flex-shrink:0}
 .brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font-size:19px;font-weight:760;letter-spacing:-.55px;white-space:nowrap}.brand img{width:36px;height:36px;border-radius:9px}.brand-accent{color:var(--accent)}
 .document-name{display:flex;align-items:center;gap:14px;min-width:0;flex:1}.separator{height:26px;border-left:1px solid var(--border)}#map-title{background:transparent;border:1px solid transparent;border-radius:7px;padding:6px 8px;min-width:0;width:220px;max-width:100%;font-weight:650}#map-title:hover,#map-title:focus{border-color:var(--border);background:#101720}#save-status{color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -103,8 +103,8 @@
 }
 @media (orientation:portrait) and (max-width:650px){
  .workspace.panel-open .canvas-controls{bottom:8px}
- .inspector{padding:4px 14px 0;max-height:min(calc(var(--app-viewport-height,100dvh) * .44),350px);overflow:hidden;border-radius:16px 16px 0 0}
- .inspector.is-expanded{max-height:min(calc(var(--app-viewport-height,100dvh) * .73),640px)}
+ .inspector{padding:4px 14px 0;max-height:min(calc(100dvh * .44),350px);overflow:hidden;border-radius:16px 16px 0 0}
+ .inspector.is-expanded{max-height:min(calc(100dvh * .73),640px)}
  .panel-heading{position:relative;min-height:44px;margin-bottom:4px}
  .panel-heading>div .eyebrow{display:none}
  .panel-heading h1{font-size:16px}
@@ -131,3 +131,47 @@
 /* The empty-space hold cue stays in screen coordinates; it never rotates. */
 .board{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .hold-marker{position:absolute;z-index:2;transform:translate(-50%,-50%);width:38px;height:38px;display:grid;place-items:center;border:1.5px solid var(--accent);border-radius:50%;background:#17372fe8;color:var(--accent);font-size:22px;line-height:1;box-shadow:0 0 0 6px #79e3c528,0 4px 14px #0006;pointer-events:none}
+
+
+/* The editor follows the visible rectangle. The canvas remains in its
+   original layout geometry during focus, keyboard animation and dismissal. */
+.writing-done{display:none}
+body.is-writing{height:var(--writing-shell,100dvh);overflow:hidden}
+body.is-writing .topbar{height:var(--writing-header,68px);min-height:var(--writing-header,68px);flex-shrink:0;pointer-events:none}
+body.is-writing .board{flex:0 0 auto;width:var(--writing-board-width,100%);height:var(--writing-board-height,100%);min-height:0}
+body.is-writing .canvas-controls,body.is-writing .node-orbit,body.is-writing .orbit-palette,
+body.is-writing .top-actions,body.is-writing .brand,body.writing-node .document-name{visibility:hidden;pointer-events:none}
+body.is-writing{--writing-safe-bottom:env(safe-area-inset-bottom,0px)}
+body.has-viewport-reduction{--writing-safe-bottom:0px}
+body.writing-node .inspector,body.writing-map .document-name{
+ position:fixed;z-index:20;box-sizing:border-box;inset:auto;
+ top:calc(var(--visual-top,0px) + var(--visual-height,100dvh) - var(--writing-safe-bottom));
+ left:calc(var(--visual-left,0px) + var(--visual-width,100vw) / 2);
+ transform:translate(-50%,-100%);width:min(var(--visual-width,100vw),640px);
+ max-height:max(0px,min(410px,calc(var(--visual-height,100dvh) - var(--writing-safe-bottom) - 8px)));
+ border:1px solid var(--border);border-radius:16px 16px 0 0;
+ background:var(--panel);box-shadow:0 -8px 24px #0006;
+ pointer-events:auto;overscroll-behavior:contain;
+}
+body.writing-node .inspector{display:flex;flex-direction:column;overflow:hidden;padding:6px max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px))}
+body.writing-node .panel-heading{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin:0 0 4px;flex:none}
+body.writing-node .panel-heading h1{font-size:16px;margin:0}
+body.writing-node .panel-heading .eyebrow,body.writing-node .sheet-handle,body.writing-node #close-inspector,
+body.writing-node .node-editor-actions,body.writing-node .panel-footer{display:none}
+body.writing-node #finish-writing,body.writing-map #finish-map-title{display:inline-flex;min-height:44px;flex:none}
+body.writing-node .inspector-body{display:block;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:6px 2px 10px}
+body.writing-node #node-properties{display:block}
+body.writing-node .selection-label{margin:0 0 8px}
+body.writing-node .inspector label{margin-bottom:5px}
+body.writing-node .inspector textarea{display:block;margin:0 0 10px;font-size:16px;resize:none;min-height:44px;max-height:max(44px,calc(var(--visual-height,100dvh) - 100px))}
+body.writing-node .inspector textarea:last-child{margin-bottom:0}
+body.writing-map .inspector{visibility:hidden;pointer-events:none}
+body.writing-map .document-name{display:flex;align-items:center;gap:8px;padding:8px 12px}
+body.writing-map .document-name .separator,body.writing-map #save-status{display:none}
+body.writing-map #map-title{font-size:16px;min-width:0;flex:1;width:auto;background:#101720;border-color:var(--border);padding:10px 8px}
+body.is-writing .toast{top:calc(var(--visual-top,0px) + 8px);bottom:auto;z-index:30}
+/* Avoid iOS focus zoom before the writing-mode styles become active. */
+@media (any-pointer:coarse){
+ #map-title,.inspector textarea{font-size:16px}
+}
+body.writing-map .document-name{padding-inline:max(12px,env(safe-area-inset-left,0px)) max(12px,env(safe-area-inset-right,0px))}

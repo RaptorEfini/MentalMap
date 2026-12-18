@@ -1,4 +1,4 @@
-import {normalizeAngle} from './camera.js?v=8';
+import {normalizeAngle} from './camera.js?v=9';
 export const COLORS=['#79e3c5','#a6b5ff','#f4c675','#f093a9','#69c9ef','#cba0ef'];
 export const ROOT='root';
 export const VERSION=1;

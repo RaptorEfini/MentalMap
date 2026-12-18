@@ -8,13 +8,13 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./src/styles.css?v=8">
+<link rel="stylesheet" href="./src/styles.css?v=9">
 <title>MentalMap</title>
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="./" aria-label="MentalMap"><img src="./icons/icon-192.png" alt=""><span>Mental<span class="brand-accent">Map</span></span></a>
-  <div class="document-name"><span class="separator"></span><input id="map-title" aria-label="Nombre del mapa" maxlength="100" value="Mi mapa mental"><span id="save-status" role="status">Guardado localmente</span></div>
+  <div class="document-name"><span class="separator"></span><input id="map-title" aria-label="Nombre del mapa" maxlength="100" value="Mi mapa mental"><span id="save-status" role="status">Guardado localmente</span><button id="finish-map-title" class="btn primary writing-done" type="button">Listo</button></div>
   <div class="top-actions">
     <button id="file-menu" class="btn subtle" type="button" aria-label="Acciones del mapa" aria-expanded="false" aria-controls="file-actions">⋯</button>
     <div id="file-actions" class="file-actions">
@@ -48,7 +48,7 @@
     </div>
   </section>
   <aside id="inspector" class="inspector" aria-label="Propiedades del nodo">
-    <div class="panel-heading"><div><span class="eyebrow">MENTALMAP</span><h1>Propiedades</h1></div><button id="sheet-size" class="sheet-handle" type="button" aria-label="Ampliar panel" aria-expanded="false" aria-controls="inspector-body"><span></span></button><button id="close-inspector" class="icon-btn" aria-label="Cerrar propiedades">×</button></div>
+    <div class="panel-heading"><div><span class="eyebrow">MENTALMAP</span><h1>Propiedades</h1></div><button id="sheet-size" class="sheet-handle" type="button" aria-label="Ampliar panel" aria-expanded="false" aria-controls="inspector-body"><span></span></button><button id="close-inspector" class="icon-btn" aria-label="Cerrar propiedades">×</button><button id="finish-writing" class="btn primary writing-done" type="button">Listo</button></div>
     <div id="inspector-body" class="inspector-body">
     <div id="empty-selection" class="empty-selection" hidden><p>Selecciona una idea para editarla.</p><button id="select-root" class="btn subtle">Seleccionar idea central</button></div>
     <div id="node-properties">
@@ -72,6 +72,6 @@
 </main>
 <div id="toast" class="toast" role="status" hidden></div>
 <dialog id="confirm-dialog"><form method="dialog"><h2 id="dialog-title"></h2><p id="dialog-copy"></p><div class="dialog-actions"><button value="cancel" class="btn subtle">Cancelar</button><button value="confirm" class="btn primary">Continuar</button></div></form></dialog>
-<script type="module" src="./src/app.js?v=8"></script>
+<script type="module" src="./src/app.js?v=9"></script>
 </body>
 </html>
