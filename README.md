@@ -47,3 +47,9 @@ En orientación vertical el panel de propiedades se acopla abajo (en tablet usa 
 ## Cámara rotatoria
 
 Gira el lienzo con dos dedos mientras haces zoom y lo desplazas. Los textos, las ideas, los conectores y la retícula giran juntos; la interfaz y las acciones orbitantes permanecen derechas. En escritorio, usa Mayús + rueda o Q/E con el lienzo enfocado. El indicador de grados restablece la rotación a 0°. Ajustar mapa conserva el ángulo actual. La orientación es solo de la cámara, no modifica el JSON.
+
+## Interfaz de celular
+
+En pantallas compactas, el encabezado deja el nombre del mapa y un menú (…) con Nuevo, Importar, Exportar e Instalar (cuando está disponible). La barra de navegación queda al pie del lienzo: deshacer, rehacer, ajustar, propiedades, rotación y zoom. Toca el porcentaje para mostrar los botones de zoom. Los gestos de dos dedos siguen activos.
+
+En vertical, el panel de propiedades empieza cerrado. Toca o desliza hacia arriba su asa para ampliarlo; vuelve a tocarla o deslízala hacia abajo para contraerlo. Un deslizamiento hacia abajo desde el panel compacto lo cierra. El contenido del panel se puede desplazar y se adapta al teclado virtual.
