@@ -1,9 +1,14 @@
-import {COLORS,ROOT,makeMap,visibleNodes,addNode,removeNode,descendants,validateMap} from './model.js?v=6';
-import {layoutOrbit} from './orbit.js?v=6';
-import {worldToScreen,screenToWorld,transformCamera,gestureSnapshot,applyGesture,fitCamera,gridGeometry} from './camera.js?v=6';
+import {COLORS,ROOT,makeMap,visibleNodes,addNode,addDetachedNode,removeNode,descendants,validateMap} from './model.js?v=7';
+import {layoutOrbit} from './orbit.js?v=7';
+import {worldToScreen,screenToWorld,transformCamera,gestureSnapshot,applyGesture,fitCamera,gridGeometry} from './camera.js?v=7';
+import {createHold,HOLD_SLOP} from './hold.js?v=7';
 const $=id=>document.getElementById(id);
 const board=$('board'),world=$('world'),nodesEl=$('nodes'),edgesEl=$('connections'),inspector=$('inspector');
-const orbitEl=$('node-orbit'),paletteEl=$('orbit-palette'),gridEl=$('canvas-grid');
+const orbitEl=$('node-orbit'),paletteEl=$('orbit-palette'),gridEl=$('canvas-grid'),holdMarker=$('hold-marker');
+const hold=createHold({onReady:p=>{
+ holdMarker.hidden=!p;
+ if(p){holdMarker.style.left=p.x+'px';holdMarker.style.top=p.y+'px';}
+}});
 const KEY='mentalmap.document.v1';
 let loadError=false;
 let map;
@@ -74,8 +79,8 @@ function renderNodes(){
 function renderInspector(){
  const n=current();$('node-properties').hidden=!n;$('empty-selection').hidden=!!n;$('node-count').textContent=map.nodes.length+' idea'+(map.nodes.length===1?'':'s');
  if(!n)return;
- $('node-title').value=n.title;$('node-notes').value=n.notes;$('selected-dot').style.background=n.color;$('node-kind').textContent=n.id===ROOT?'Idea central':'Idea';
- $('add-sibling').disabled=n.id===ROOT;$('delete-node').disabled=n.id===ROOT;$('collapse').disabled=!map.nodes.some(child=>child.parent===n.id);$('collapse').textContent=n.collapsed?'Desplegar ramas':'Plegar ramas';
+ $('node-title').value=n.title;$('node-notes').value=n.notes;$('selected-dot').style.background=n.color;$('node-kind').textContent=n.id===ROOT?'Idea central':n.parent===null?'Idea independiente':'Idea';
+ $('add-sibling').disabled=n.parent===null;$('delete-node').disabled=n.id===ROOT;$('collapse').disabled=!map.nodes.some(child=>child.parent===n.id);$('collapse').textContent=n.collapsed?'Desplegar ramas':'Plegar ramas';
  $('colors').replaceChildren(...COLORS.map((c,i)=>{const b=document.createElement('button');b.type='button';b.className='swatch';b.style.setProperty('--swatch',c);b.setAttribute('aria-label',['Menta','Azul','Ámbar','Rosa','Cian','Violeta'][i]);b.setAttribute('aria-pressed',String(n.color===c));b.onclick=()=>{if(current().color!==c)change(()=>{current().color=c;});};return b;}));
 }
 function render(){if(selected&&!visibleNodes(map).some(n=>n.id===selected))selected=ROOT;renderNodes();renderInspector();renderOrbit();$('map-title').value=map.title;updateHistory();}
@@ -95,7 +100,8 @@ function orbitActions(n){
   {id:'edit',label:'Editar idea',run:focusNodeTitle},
   {id:'color',label:'Cambiar color',run:toggleOrbitPalette},
   {id:'child',label:'Añadir rama',run:()=>createIdea()},
-  ...(n.id!==ROOT?[{id:'sibling',label:'Añadir idea hermana',run:()=>createIdea(true)},{id:'remove',label:'Eliminar idea',run:deleteIdea}]:[]),
+  ...(n.parent!==null?[{id:'sibling',label:'Añadir idea hermana',run:()=>createIdea(true)}]:[]),
+  ...(n.id!==ROOT?[{id:'remove',label:'Eliminar idea',run:deleteIdea}]:[]),
   ...(map.nodes.some(c=>c.parent===n.id)?[{id:'collapse',label:n.collapsed?'Desplegar ramas':'Plegar ramas',icon:n.collapsed?'expand':'collapse',run:toggleCollapse}]:[])
  ];
 }
@@ -181,6 +187,7 @@ $('file-menu').onclick=()=>{setMenu('zoom',false);setMenu('file',!menuOpen('file
 $('zoom-menu').onclick=()=>{setMenu('file',false);setMenu('zoom',!menuOpen('zoom'));};
 $('file-actions').addEventListener('click',e=>{if(e.target.closest('button'))setMenu('file',false);});
 document.addEventListener('pointerdown',e=>{
+ if(!board.contains(e.target)||e.target.closest('.canvas-controls,.node-orbit,.orbit-palette'))hold.cancel();
  if(!e.target.closest('#file-menu,#file-actions'))setMenu('file',false);
  if(!e.target.closest('#zoom-menu,#zoom-options'))setMenu('zoom',false);
 });
@@ -213,6 +220,15 @@ function createIdea(sibling=false){const n=current();const parent=sibling?n?.par
  if(x<100||x>board.clientWidth-100||y<90||y>board.clientHeight-90){view.x+=board.clientWidth/2-x;view.y+=board.clientHeight/2-y;updateView();}
  focusNodeTitle();
 }
+function createDetachedAt(point){
+ const pos=screenToWorld(view,point),before=clone(),node=addDetachedNode(map,pos);
+ if(!node){toast('No se puede crear otra idea en este punto.');return;}
+ selected=node.id;history(before);render();persist();
+ // An already-open inspector may change height from empty to selected.
+ // Refresh grid geometry and absorb that resize without moving the camera.
+ previousBoardSize={width:board.clientWidth,height:board.clientHeight};updateView();showOrbit(true);
+ // No fit, focus, panel toggles or camera changes: the idea appears right at the press.
+}
 function restore(from,to){if(!from.length)return;to.push(clone());map=from.pop();render();persist();}
 function confirmAction(title,copy){return new Promise(resolve=>{const d=$('confirm-dialog');$('dialog-title').textContent=title;$('dialog-copy').textContent=copy;d.returnValue='cancel';d.addEventListener('close',()=>resolve(d.returnValue==='confirm'),{once:true});d.showModal();});}
 async function deleteIdea(){const n=current();if(!n||n.id===ROOT)return;const count=descendants(map,n.id).size;if(count>1&&!await confirmAction('Eliminar rama','Se eliminarán esta idea y '+(count-1)+' ideas dependientes. Puedes deshacer el cambio.'))return;
@@ -232,7 +248,7 @@ $('toggle-inspector').onclick=()=>showPanel(!panelOpen);$('close-inspector').onc
 $('export-map').onclick=download;$('import-map').onclick=()=>$('import-file').click();$('import-file').onchange=e=>{importFile(e.target.files[0]);e.target.value='';};
 $('new-map').onclick=async()=>{if(await confirmAction('Crear un nuevo mapa','El mapa actual será reemplazado. Puedes exportarlo antes o deshacer el cambio.')){change(()=>{map=makeMap();selected=ROOT;});fit();focusNodeTitle();}};
 board.addEventListener('wheel',e=>{
- e.preventDefault();const p=point(e),unit=e.deltaMode===1?16:e.deltaMode===2?board.clientHeight:1;
+ e.preventDefault();hold.cancel();const p=point(e),unit=e.deltaMode===1?16:e.deltaMode===2?board.clientHeight:1;
  const delta=(e.deltaY||e.deltaX)*unit;
  if(e.shiftKey)rotateAt(view.angle+delta*.004,p.x,p.y);
  else zoomAt(view.scale*Math.exp(-delta*.0015),p.x,p.y);
@@ -242,27 +258,47 @@ const pinchInfo=()=>{const [a,b]=[...pointers.values()];return gestureSnapshot(a
 board.addEventListener('pointerdown',e=>{
  if(e.target.closest('.canvas-controls,.node-orbit,.orbit-palette')||pointers.size>=2||e.button>0&&e.pointerType==='mouse')return;
  const p=point(e);pointers.set(e.pointerId,p);board.setPointerCapture(e.pointerId);showOrbit(false);if(pointers.size===2){
+  hold.cancel();
   // A second finger switches to a camera gesture, not a map edit.
   if(drag?.kind==='node'&&drag.moved){const n=map.nodes.find(n=>n.id===drag.id);n.x=drag.x;n.y=drag.y;renderNodes();}
   drag=null;pinch=pinchInfo();return;
  }
  if(document.activeElement?.matches('input,textarea'))document.activeElement.blur();
  board.focus({preventScroll:true});
- const el=e.target.closest('.node');if(el){select(el.dataset.id);const n=current();drag={kind:'node',id:n.id,start:p,grab:screenToWorld(view,p),x:n.x,y:n.y,before:clone(),moved:false};}else{drag={kind:'pan',start:p,x:view.x,y:view.y,moved:false};}
+ const el=e.target.closest('.node');if(el){select(el.dataset.id);const n=current();drag={kind:'node',id:n.id,start:p,grab:screenToWorld(view,p),x:n.x,y:n.y,before:clone(),moved:false};}else{drag={kind:'pan',start:p,x:view.x,y:view.y,moved:false};hold.start(e.pointerId,p);}
  board.classList.add('dragging');
 });
 board.addEventListener('pointermove',e=>{
- if(!pointers.has(e.pointerId))return;const p=point(e);pointers.set(e.pointerId,p);
+ if(!pointers.has(e.pointerId))return;const p=point(e);pointers.set(e.pointerId,p);hold.move(e.pointerId,p);
  if(pinch&&pointers.size===2){const next=pinchInfo();view=applyGesture(view,pinch,next);pinch=next;updateView();return;}
- if(!drag||pointers.size!==1)return;const dx=p.x-drag.start.x,dy=p.y-drag.start.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(!drag.moved)return;
+ if(!drag||pointers.size!==1)return;const dx=p.x-drag.start.x,dy=p.y-drag.start.y;if(Math.hypot(dx,dy)>(drag.kind==='pan'?HOLD_SLOP:4))drag.moved=true;if(!drag.moved)return;
  if(drag.kind==='pan'){view.x=drag.x+dx;view.y=drag.y+dy;updateView();}else{const n=map.nodes.find(n=>n.id===drag.id);const pointer=screenToWorld(view,p);n.x=drag.x+pointer.x-drag.grab.x;n.y=drag.y+pointer.y-drag.grab.y;const el=elements.get(n.id);el.style.left=n.x+'px';el.style.top=n.y+'px';renderEdges();}
 });
-function release(e){if(!pointers.has(e.pointerId))return;pointers.delete(e.pointerId);if(pinch){pinch=null;drag=null;}else if(drag?.kind==='node'){if(drag.moved){history(drag.before);persist();}if(e.type==='pointerup'){if(!drag.moved&&overlayInspector()&&panelOpen)showPanel(false);showOrbit(true);}}else if(drag?.kind==='pan'&&!drag.moved&&e.type==='pointerup')select(null);drag=null;board.classList.remove('dragging');}
+function release(e){
+ if(!pointers.has(e.pointerId))return;
+ const press=e.type==='pointerup'?hold.end(e.pointerId,point(e)):(hold.cancel(),null);
+ pointers.delete(e.pointerId);
+ if(pinch){pinch=null;drag=null;}
+ else if(drag?.kind==='node'){
+  if(drag.moved){history(drag.before);persist();}
+  if(e.type==='pointerup'){if(!drag.moved&&overlayInspector()&&panelOpen)showPanel(false);showOrbit(true);}
+ }else if(drag?.kind==='pan'&&!drag.moved&&e.type==='pointerup'){
+  if(press)createDetachedAt(press);else select(null);
+ }
+ drag=null;board.classList.remove('dragging');
+}
 board.addEventListener('pointerup',release);board.addEventListener('pointercancel',release);
+board.addEventListener('lostpointercapture',release);
+board.addEventListener('contextmenu',e=>{
+ if(!e.target.closest('.canvas-controls,.node-orbit,.orbit-palette'))e.preventDefault();
+});
+window.addEventListener('blur',()=>hold.cancel());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hold.cancel();});
 board.addEventListener('dblclick',e=>{if(e.target.closest('.node'))focusNodeTitle();});
 nodesEl.addEventListener('click',e=>{if(e.detail===0&&e.target.closest('.node'))select(e.target.closest('.node').dataset.id,true);});
 document.addEventListener('keydown',e=>{
  if(e.target.closest('input,textarea,dialog')||$('confirm-dialog').open)return;
+ if(e.key==='Escape')hold.cancel();
  if(e.key==='Escape'&&(menuOpen('file')||menuOpen('zoom'))){e.preventDefault();const name=menuOpen('file')?'file':'zoom';setMenu(name,false);$(name+'-menu').focus();return;}
  if(e.key==='Escape'&&orbitOpen){e.preventDefault();showOrbit(false);board.focus({preventScroll:true});return;}
  const mod=e.ctrlKey||e.metaKey;
@@ -271,14 +307,14 @@ document.addEventListener('keydown',e=>{
  if(!mod&&(e.target===board||e.target.closest('.node'))){const k=e.key.toLowerCase();if(k==='q'||k==='e'){e.preventDefault();rotateAt(view.angle+(k==='q'?-1:1)*Math.PI/12);return;}}
  if(e.target.closest('button')||mod)return;
  if(e.key==='Tab'&&!e.shiftKey&&e.target===board&&current()){e.preventDefault();createIdea();}
- else if(e.key==='Enter'&&current()&&current().id!==ROOT){e.preventDefault();createIdea(true);}
+ else if(e.key==='Enter'&&current()?.parent!=null){e.preventDefault();createIdea(true);}
  else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();deleteIdea();}
  else if(e.key==='F2'){e.preventDefault();focusNodeTitle();}
 });
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('install').hidden=true;}};
 window.addEventListener('appinstalled',()=>{$('install').hidden=true;installPrompt=null;});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=6').catch(()=>{});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=7').catch(()=>{});
 showPanel(panelOpen);render();requestAnimationFrame(fit);
 let previousBoardSize={width:board.clientWidth,height:board.clientHeight};
 function resizeBoard(){

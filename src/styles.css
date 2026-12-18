@@ -126,3 +126,8 @@
 @media (orientation:portrait) and (max-width:650px){
  .inspector .colors{gap:4px}
 }
+
+
+/* The empty-space hold cue stays in screen coordinates; it never rotates. */
+.board{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.hold-marker{position:absolute;z-index:2;transform:translate(-50%,-50%);width:38px;height:38px;display:grid;place-items:center;border:1.5px solid var(--accent);border-radius:50%;background:#17372fe8;color:var(--accent);font-size:22px;line-height:1;box-shadow:0 0 0 6px #79e3c528,0 4px 14px #0006;pointer-events:none}

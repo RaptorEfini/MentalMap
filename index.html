@@ -8,7 +8,7 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<link rel="stylesheet" href="./src/styles.css?v=6">
+<link rel="stylesheet" href="./src/styles.css?v=7">
 <title>MentalMap</title>
 </head>
 <body>
@@ -30,6 +30,7 @@
   <section id="board" class="board" aria-label="Lienzo del mapa mental" tabindex="0">
     <div id="canvas-grid" class="canvas-grid" aria-hidden="true"></div>
     <div id="world" class="world"><svg id="connections" class="connections" aria-hidden="true"></svg><div id="nodes"></div></div>
+    <div id="hold-marker" class="hold-marker" aria-hidden="true" hidden>＋</div>
     <div id="node-orbit" class="node-orbit" role="group" aria-label="Acciones de la idea seleccionada" hidden></div>
     <div id="orbit-palette" class="orbit-palette" role="group" aria-label="Color de la idea" hidden></div>
     <div class="canvas-controls">
@@ -71,6 +72,6 @@
 </main>
 <div id="toast" class="toast" role="status" hidden></div>
 <dialog id="confirm-dialog"><form method="dialog"><h2 id="dialog-title"></h2><p id="dialog-copy"></p><div class="dialog-actions"><button value="cancel" class="btn subtle">Cancelar</button><button value="confirm" class="btn primary">Continuar</button></div></form></dialog>
-<script type="module" src="./src/app.js?v=6"></script>
+<script type="module" src="./src/app.js?v=7"></script>
 </body>
 </html>
