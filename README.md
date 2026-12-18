@@ -46,7 +46,7 @@ En orientación vertical el panel de propiedades se acopla abajo (en tablet usa 
 
 ## Cámara rotatoria
 
-Gira el lienzo con dos dedos mientras haces zoom y lo desplazas. Los textos, las ideas, los conectores y la retícula giran juntos; la interfaz y las acciones orbitantes permanecen derechas. En escritorio, usa Mayús + rueda o Q/E con el lienzo enfocado. El indicador de grados restablece la rotación a 0°. Ajustar mapa conserva el ángulo actual. La orientación es solo de la cámara, no modifica el JSON.
+Gira el lienzo con dos dedos mientras haces zoom y lo desplazas. Los textos, las ideas, los conectores y la retícula giran juntos; la interfaz y las acciones orbitantes permanecen derechas. En escritorio, usa Mayús + rueda o Q/E con el lienzo enfocado. El indicador de grados restablece la rotación a 0°. Ajustar mapa conserva el ángulo actual. Girar la cámara no modifica el JSON de las ideas existentes. Cada idea conserva su propia orientación.
 
 ## Interfaz de celular
 
@@ -59,3 +59,9 @@ En vertical, el panel de propiedades empieza cerrado. Toca o desliza hacia arrib
 Mantén presionado durante aproximadamente medio segundo un punto vacío del lienzo (también funciona con el ratón). Cuando aparezca el indicador, suelta para crear una idea independiente, sin conexión a la central. Se selecciona en la posición exacta de la pulsación, incluso con zoom o rotación, sin ajustar la cámara ni abrir las propiedades. Arrastrar, usar un segundo dedo o cancelar la pulsación no crea una idea.
 
 Las ideas independientes tienen `parent: null` en el JSON y pueden tener sus propias ramas. La idea central conserva su identificador `root` y su protección contra eliminación. Los archivos anteriores siguen siendo válidos; los que incluyan ideas independientes necesitan esta versión o una posterior.
+
+## Orientación de cada idea
+
+Las ideas nuevas nacen derechas respecto a la pantalla en el ángulo actual de la cámara. Por ejemplo, gira la cámara a 89° y crea una idea: al restablecer la cámara a 0°, la idea conserva su inclinación de -89° en el mapa. Lo mismo aplica a las ramas e ideas hermanas nuevas. Girar la cámara después no cambia la orientación almacenada.
+
+La propiedad `angle` (radianes, respecto al mapa) es opcional en archivos anteriores y se interpreta como 0 si falta. El ajuste de mapa incluye las esquinas de las ideas rotadas, y los conectores se anclan a sus lados locales.

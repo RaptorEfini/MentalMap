@@ -25,3 +25,15 @@ test('invalid positions, missing central idea and cycles in detached trees are r
  n.parent=null;assert.throws(()=>validateMap({...m,nodes:m.nodes.filter(n=>n.id!==ROOT)}));
  child.parent='missing';assert.throws(()=>validateMap(m));
 });
+
+test('older maps without node angles import as horizontal world panels',()=>{
+ const m=makeMap(true);for(const n of m.nodes)delete n.angle;
+ const migrated=validateMap(m);
+ assert.ok(migrated.nodes.every(n=>n.angle===0));assert.equal(migrated.nodes.length,5);
+});
+test('independent and connected node angles survive JSON export and import',()=>{
+ const m=makeMap(),a=addDetachedNode(m,{x:42,y:17,angle:89*Math.PI/180}),b=addNode(m,a.id,'Rama',-.5234);
+ assert.equal(a.angle,89*Math.PI/180);assert.equal(b.angle,-.5234);
+ assert.deepEqual(validateMap(JSON.parse(JSON.stringify(m))),m);
+ b.angle='no válido';assert.throws(()=>validateMap(m));
+});

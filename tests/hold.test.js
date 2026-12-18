@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHold,HOLD_DELAY,HOLD_SLOP} from '../src/hold.js';
 import {addDetachedNode,makeMap} from '../src/model.js';
-import {screenToWorld,worldToScreen} from '../src/camera.js';
+import {screenAlignedPlacement,worldToScreen} from '../src/camera.js';
 
 function rig(){
  let time=0,id=0;const timers=new Map(),cues=[];
@@ -39,8 +39,8 @@ test('release outside slop cancels even if no move event was delivered',()=>{
 test('held screen point becomes an independent node under a rotated scaled translated camera',()=>{
  const {hold,tick}=rig(),map=makeMap(true),camera={x:171,y:-92,angle:Math.PI*.37,scale:1.83},before={...camera};
  hold.start(1,p);tick(HOLD_DELAY);
- const node=addDetachedNode(map,screenToWorld(camera,hold.end(1,p)));
+ const node=addDetachedNode(map,screenAlignedPlacement(camera,hold.end(1,p)));
  const anchor=worldToScreen(camera,node);
  assert.ok(Math.abs(anchor.x-p.x)<1e-9&&Math.abs(anchor.y-p.y)<1e-9);
- assert.equal(node.parent,null);assert.deepEqual(camera,before);
+ assert.equal(node.parent,null);assert.ok(Math.abs(node.angle+camera.angle)<1e-9);assert.deepEqual(camera,before);
 });

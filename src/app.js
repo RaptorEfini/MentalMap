@@ -1,7 +1,7 @@
-import {COLORS,ROOT,makeMap,visibleNodes,addNode,addDetachedNode,removeNode,descendants,validateMap} from './model.js?v=7';
-import {layoutOrbit} from './orbit.js?v=7';
-import {worldToScreen,screenToWorld,transformCamera,gestureSnapshot,applyGesture,fitCamera,gridGeometry} from './camera.js?v=7';
-import {createHold,HOLD_SLOP} from './hold.js?v=7';
+import {COLORS,ROOT,makeMap,visibleNodes,addNode,addDetachedNode,removeNode,descendants,validateMap} from './model.js?v=8';
+import {layoutOrbit} from './orbit.js?v=8';
+import {worldToScreen,screenToWorld,transformCamera,gestureSnapshot,applyGesture,fitCamera,gridGeometry,screenAlignedPlacement,normalizeAngle,edgeCurve} from './camera.js?v=8';
+import {createHold,HOLD_SLOP} from './hold.js?v=8';
 const $=id=>document.getElementById(id);
 const board=$('board'),world=$('world'),nodesEl=$('nodes'),edgesEl=$('connections'),inspector=$('inspector');
 const orbitEl=$('node-orbit'),paletteEl=$('orbit-palette'),gridEl=$('canvas-grid'),holdMarker=$('hold-marker');
@@ -43,7 +43,7 @@ function updateView(){
 function fit(){
  const ns=visibleNodes(map);if(!ns.length)return;
  const w=board.clientWidth,h=phone.matches?Math.max(1,board.clientHeight-board.querySelector('.canvas-controls').offsetHeight-16):board.clientHeight,pad=Math.min(112,w*.12,h*.16);
- const rects=ns.map(n=>{const el=elements.get(n.id);return {x:n.x,y:n.y,halfWidth:Math.max(120,(el?.offsetWidth??186)/2+12),halfHeight:Math.max(48,(el?.offsetHeight??58)/2+10)};});
+ const rects=ns.map(n=>{const el=elements.get(n.id);return {x:n.x,y:n.y,angle:n.angle,halfWidth:Math.max(120,(el?.offsetWidth??186)/2+12),halfHeight:Math.max(48,(el?.offsetHeight??58)/2+10)};});
  view=fitCamera(view,rects,w,h,pad);updateView();
 }
 function zoomAt(scale,x=board.clientWidth/2,y=board.clientHeight/2){
@@ -57,10 +57,10 @@ function renderEdges(){
  edgesEl.replaceChildren();
  for(const n of visibleNodes(map)){
   const p=map.nodes.find(p=>p.id===n.parent);if(!p)continue;
-  const sign=n.x>=p.x?1:-1, pe=elements.get(p.id), ne=elements.get(n.id);
-  const x1=p.x+sign*(pe?.offsetWidth??186)/2,x2=n.x-sign*(ne?.offsetWidth??186)/2,mid=(x1+x2)/2;
+  const pe=elements.get(p.id),ne=elements.get(n.id);
+  const {start,c1,c2,end}=edgeCurve({...p,halfWidth:(pe?.offsetWidth??186)/2},{...n,halfWidth:(ne?.offsetWidth??186)/2});
   const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-  path.setAttribute('d','M '+x1+' '+p.y+' C '+mid+' '+p.y+', '+mid+' '+n.y+', '+x2+' '+n.y);
+  path.setAttribute('d','M '+start.x+' '+start.y+' C '+c1.x+' '+c1.y+', '+c2.x+' '+c2.y+', '+end.x+' '+end.y);
   path.setAttribute('stroke',n.color);edgesEl.append(path);
  }
 }
@@ -68,7 +68,7 @@ function renderNodes(){
  nodesEl.replaceChildren();elements.clear();
  for(const n of visibleNodes(map)){
   const el=document.createElement('button');el.type='button';el.className='node'+(n.id===ROOT?' root':'')+(n.id===selected?' selected':'');el.dataset.id=n.id;
-  el.style.setProperty('--node-color',n.color);el.style.left=n.x+'px';el.style.top=n.y+'px';el.setAttribute('aria-label',n.title);el.setAttribute('aria-pressed',String(n.id===selected));
+  el.style.setProperty('--node-color',n.color);el.style.setProperty('--node-angle',(n.angle??0)+'rad');el.style.left=n.x+'px';el.style.top=n.y+'px';el.setAttribute('aria-label',n.title);el.setAttribute('aria-pressed',String(n.id===selected));
   const dot=document.createElement('span');dot.className='node-dot';const label=document.createElement('span');label.className='node-label';label.textContent=n.title;el.append(dot,label);
   if(n.notes){const note=document.createElement('span');note.className='note-mark';note.textContent='✎';note.title='Tiene notas';el.append(note);}
   if(n.collapsed){const count=document.createElement('span');count.className='node-count';count.textContent='+'+(descendants(map,n.id).size-1);el.append(count);}
@@ -216,12 +216,12 @@ portrait.addEventListener('change',()=>{setMenu('file',false);setMenu('zoom',fal
 syncViewport();
 
 function createIdea(sibling=false){const n=current();const parent=sibling?n?.parent:n?.id;if(!parent)return;
- change(()=>{const child=addNode(map,parent);selected=child.id;});const {x,y}=worldToScreen(view,current());
+ change(()=>{const child=addNode(map,parent,'Nueva idea',normalizeAngle(-view.angle));selected=child.id;});const {x,y}=worldToScreen(view,current());
  if(x<100||x>board.clientWidth-100||y<90||y>board.clientHeight-90){view.x+=board.clientWidth/2-x;view.y+=board.clientHeight/2-y;updateView();}
  focusNodeTitle();
 }
 function createDetachedAt(point){
- const pos=screenToWorld(view,point),before=clone(),node=addDetachedNode(map,pos);
+ const pos=screenAlignedPlacement(view,point),before=clone(),node=addDetachedNode(map,pos);
  if(!node){toast('No se puede crear otra idea en este punto.');return;}
  selected=node.id;history(before);render();persist();
  // An already-open inspector may change height from empty to selected.
@@ -314,7 +314,7 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('install').hidden=true;}};
 window.addEventListener('appinstalled',()=>{$('install').hidden=true;installPrompt=null;});
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=7').catch(()=>{});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js?v=8').catch(()=>{});
 showPanel(panelOpen);render();requestAnimationFrame(fit);
 let previousBoardSize={width:board.clientWidth,height:board.clientHeight};
 function resizeBoard(){
